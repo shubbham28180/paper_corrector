@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GradeAI — Smart Paper Corrector</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #0f0e0c;
+            --paper: #faf7f2;
+            --cream: #f0ebe0;
+            --accent: #c8472a;
+            --accent-light: #e8573a;
+            --gold: #d4a843;
+            --green: #2d7a4f;
+            --muted: #7a7060;
+            --border: #ddd5c5;
+            --white: #ffffff;
+            --shadow: 0 4px 24px rgba(15,14,12,0.10);
+            --shadow-lg: 0 12px 48px rgba(15,14,12,0.16);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--paper);
+            color: var(--ink);
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        header {
+            background: var(--ink);
+            padding: 0 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 68px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.6rem;
+            color: var(--paper);
+            letter-spacing: -0.02em;
+        }
+        .logo span { color: var(--gold); }
+
+        .header-badge {
+            background: var(--accent);
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 5px 12px;
+            border-radius: 20px;
+        }
+
+        /* ── Hero ── */
+        .hero {
+            background: var(--ink);
+            color: var(--paper);
+            padding: 60px 40px 80px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 60% 40%, rgba(200,71,42,0.18) 0%, transparent 65%),
+                        radial-gradient(ellipse at 20% 80%, rgba(212,168,67,0.12) 0%, transparent 55%);
+        }
+        .hero h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2.4rem, 6vw, 4rem);
+            line-height: 1.1;
+            position: relative;
+            margin-bottom: 16px;
+        }
+        .hero h1 em { color: var(--gold); font-style: normal; }
+        .hero p {
+            font-size: 1.05rem;
+            color: #b8b0a0;
+            max-width: 520px;
+            margin: 0 auto;
+            position: relative;
+            line-height: 1.65;
+        }
+
+        /* ── Main Layout ── */
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 50px 24px 80px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+            align-items: start;
+        }
+
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            header { padding: 0 20px; }
+            .hero { padding: 40px 20px 60px; }
+        }
+
+        /* ── Cards ── */
+        .card {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: var(--shadow);
+        }
+
+        .card-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.25rem;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card-title .num {
+            width: 28px; height: 28px;
+            background: var(--ink);
+            color: var(--paper);
+            border-radius: 50%;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        /* ── Form Elements ── */
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.95rem;
+            background: var(--paper);
+            color: var(--ink);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            margin-bottom: 20px;
+            outline: none;
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(200,71,42,0.10);
+        }
+        textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
+
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+        /* ── Upload Zone ── */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 40px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s;
+            background: var(--paper);
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(200,71,42,0.04);
+        }
+        .upload-zone input[type="file"] {
+            position: absolute; inset: 0;
+            opacity: 0; cursor: pointer;
+            width: 100%; height: 100%;
+            margin: 0; padding: 0; border: none;
+        }
+        .upload-icon { font-size: 2.5rem; margin-bottom: 12px; }
+        .upload-zone p { color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+        .upload-zone strong { color: var(--ink); }
+
+        #preview-container {
+            display: none;
+            margin-top: 16px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1.5px solid var(--border);
+        }
+        #preview-container img {
+            width: 100%;
+            display: block;
+            max-height: 320px;
+            object-fit: contain;
+            background: var(--cream);
+        }
+        .preview-label {
+            padding: 8px 14px;
+            background: var(--cream);
+            font-size: 0.8rem;
+            color: var(--muted);
+            border-top: 1px solid var(--border);
+        }
+
+        /* ── Submit Button ── */
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .btn-submit:hover { background: var(--accent-light); transform: translateY(-1px); box-shadow: var(--shadow); }
+        .btn-submit:active { transform: translateY(0); }
+        .btn-submit:disabled { background: var(--muted); cursor: not-allowed; transform: none; }
+
+        /* ── Loading ── */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 50px 30px;
+            grid-column: 1 / -1;
+        }
+        .loading.visible { display: block; }
+        .spinner {
+            width: 48px; height: 48px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading p { color: var(--muted); font-size: 0.95rem; }
+        .loading strong { color: var(--ink); display: block; font-size: 1.1rem; margin-bottom: 6px; }
+
+        /* ── Results ── */
+        #results {
+            grid-column: 1 / -1;
+            display: none;
+        }
+        #results.visible { display: block; }
+
+        .result-header {
+            background: var(--ink);
+            color: var(--paper);
+            border-radius: 16px 16px 0 0;
+            padding: 28px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .result-header h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+        }
+        .score-badge {
+            text-align: center;
+        }
+        .score-big {
+            font-family: 'Playfair Display', serif;
+            font-size: 3rem;
+            line-height: 1;
+            color: var(--gold);
+        }
+        .score-label { font-size: 0.8rem; color: #b8b0a0; margin-top: 4px; }
+
+        .grade-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        .grade-A { background: #d4f5e2; color: #1a6636; }
+        .grade-B { background: #d8eaff; color: #1a4480; }
+        .grade-C { background: #fff3cd; color: #8a6200; }
+        .grade-D, .grade-F { background: #ffe0dc; color: #8a1c0a; }
+
+        .result-body {
+            background: white;
+            border: 1px solid var(--border);
+            border-top: none;
+            border-radius: 0 0 16px 16px;
+            overflow: hidden;
+        }
+
+        .result-section { padding: 28px 32px; border-bottom: 1px solid var(--cream); }
+        .result-section:last-child { border-bottom: none; }
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ── Question Cards ── */
+        .q-card {
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            transition: border-color 0.2s;
+        }
+        .q-card.correct { border-color: #86efac; background: #f0fdf4; }
+        .q-card.incorrect { border-color: #fca5a5; background: #fff5f5; }
+        .q-card.partial { border-color: #fcd34d; background: #fffbeb; }
+
+        .q-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .q-num { font-weight: 700; font-size: 0.9rem; }
+        .q-marks {
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+        .marks-full { background: #d4f5e2; color: #1a6636; }
+        .marks-partial { background: #fff3cd; color: #8a6200; }
+        .marks-zero { background: #ffe0dc; color: #8a1c0a; }
+
+        .q-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+        .answer-block label { font-size: 0.72rem; margin-bottom: 4px; color: var(--muted); }
+        .answer-text {
+            background: rgba(255,255,255,0.7);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            min-height: 40px;
+        }
+
+        .q-feedback {
+            font-size: 0.87rem;
+            color: var(--muted);
+            font-style: italic;
+            border-left: 3px solid var(--border);
+            padding-left: 12px;
+            margin-top: 10px;
+        }
+
+        /* ── Summary lists ── */
+        .two-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .list-block h4 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 12px; }
+        .list-block ul { list-style: none; }
+        .list-block ul li {
+            padding: 6px 0;
+            padding-left: 20px;
+            position: relative;
+            font-size: 0.92rem;
+            border-bottom: 1px solid var(--cream);
+        }
+        .list-block ul li::before {
+            position: absolute; left: 0;
+            top: 6px;
+        }
+        .strengths li::before { content: '✓'; color: var(--green); font-weight: 700; }
+        .improvements li::before { content: '→'; color: var(--accent); font-weight: 700; }
+
+        .overall-feedback {
+            background: var(--cream);
+            border-radius: 10px;
+            padding: 18px 20px;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: var(--ink);
+            margin-bottom: 18px;
+        }
+
+        /* ── Error ── */
+        .error-box {
+            background: #fff0ee;
+            border: 1.5px solid #fca5a5;
+            border-radius: 12px;
+            padding: 20px;
+            color: #8a1c0a;
+            display: none;
+            grid-column: 1 / -1;
+            margin-top: 16px;
+        }
+        .error-box.visible { display: block; }
+        .error-box strong { display: block; margin-bottom: 6px; }
+
+        /* ── Tips ── */
+        .tips {
+            background: var(--cream);
+            border-radius: 14px;
+            padding: 22px 26px;
+            margin-top: 32px;
+            grid-column: 1 / -1;
+        }
+        .tips h3 { font-family: 'Playfair Display', serif; font-size: 1rem; margin-bottom: 14px; color: var(--muted); }
+        .tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 12px; }
+        .tip { font-size: 0.85rem; color: var(--muted); display: flex; gap: 8px; }
+        .tip span:first-child { flex-shrink: 0; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">Grade<span>AI</span></div>
+    <div class="header-badge">Handwriting Recognition</div>
+</header>
+
+<div class="hero">
+    <h1>Correct Papers in<br><em>Seconds, Not Hours</em></h1>
+    <p>Upload a photo of any handwritten answer sheet. Our AI reads the handwriting and grades it against your answer key instantly.</p>
+</div>
+
+<div class="container">
+    <form id="correction-form">
+        <div class="grid">
+
+            <!-- Left: Setup -->
+            <div>
+                <div class="card">
+                    <div class="card-title">
+                        <span class="num">1</span>
+                        Paper Setup
+                    </div>
+
+                    <label>Subject / Exam Name</label>
+                    <input type="text" name="subject" id="subject" placeholder="e.g. Mathematics, Science, History" required>
+
+                    <label>Total Marks</label>
+                    <input type="number" name="total_marks" id="total_marks" placeholder="e.g. 50" min="1" max="1000" required>
+
+                    <label>Answer Key <small style="color:var(--muted);font-size:0.75rem;text-transform:none;letter-spacing:0">(write each Q's answer clearly)</small></label>
+                    <textarea name="answer_key" id="answer_key" placeholder="Q1: The answer is photosynthesis (2 marks)
+Q2: Newton's Second Law: F = ma (3 marks)
+Q3: The capital of France is Paris (1 mark)
+Q4: Water boils at 100°C (1 mark)
+..." required></textarea>
+                </div>
+
+                <div class="tips">
+                    <h3>💡 Tips for best results</h3>
+                    <div class="tips-grid">
+                        <div class="tip"><span>📷</span><span>Use good lighting when photographing the paper</span></div>
+                        <div class="tip"><span>📐</span><span>Keep the paper flat and avoid shadows</span></div>
+                        <div class="tip"><span>✍️</span><span>Works with messy handwriting too!</span></div>
+                        <div class="tip"><span>📋</span><span>Include marks per question in your answer key</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Upload -->
+            <div>
+                <div class="card">
+                    <div class="card-title">
+                        <span class="num">2</span>
+                        Upload Answer Sheet
+                    </div>
+
+                    <div class="upload-zone" id="upload-zone">
+                        <input type="file" name="paper_image" id="paper_image" accept="image/*" required>
+                        <div class="upload-icon">📄</div>
+                        <p><strong>Click to upload</strong> or drag & drop<br>JPG, PNG, WEBP supported</p>
+                    </div>
+
+                    <div id="preview-container">
+                        <img id="preview-img" src="" alt="Paper preview">
+                        <div class="preview-label" id="preview-label">Ready to correct</div>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="submit-btn">
+                        <span>🎓</span>
+                        <span>Correct This Paper</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <strong>AI is reading the handwriting...</strong>
+                <p>Analysing answers and computing grades. This takes 10–20 seconds.</p>
+            </div>
+
+            <!-- Error -->
+            <div class="error-box" id="error-box">
+                <strong>⚠️ Something went wrong</strong>
+                <span id="error-msg"></span>
+            </div>
+
+            <!-- Results -->
+            <div id="results">
+                <div class="result-header">
+                    <div>
+                        <h2>Correction Report</h2>
+                        <div style="margin-top:10px" id="grade-container"></div>
+                    </div>
+                    <div class="score-badge">
+                        <div class="score-big" id="score-display">—</div>
+                        <div class="score-label">Total Score</div>
+                    </div>
+                </div>
+                <div class="result-body">
+                    <div class="result-section">
+                        <div class="section-title">📝 Overall Feedback</div>
+                        <div class="overall-feedback" id="overall-feedback"></div>
+                        <div class="two-lists">
+                            <div class="list-block">
+                                <h4>✅ Strengths</h4>
+                                <ul class="strengths" id="strengths-list"></ul>
+                            </div>
+                            <div class="list-block">
+                                <h4>📈 Areas to Improve</h4>
+                                <ul class="improvements" id="improve-list"></ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="result-section">
+                        <div class="section-title">📊 Question-by-Question Breakdown</div>
+                        <div id="questions-list"></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </form>
+</div>
+
+<script>
+const form = document.getElementById('correction-form');
+const fileInput = document.getElementById('paper_image');
+const uploadZone = document.getElementById('upload-zone');
+const previewContainer = document.getElementById('preview-container');
+const previewImg = document.getElementById('preview-img');
+const previewLabel = document.getElementById('preview-label');
+const loading = document.getElementById('loading');
+const results = document.getElementById('results');
+const errorBox = document.getElementById('error-box');
+const submitBtn = document.getElementById('submit-btn');
+
+// Preview image on select
+fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) {
+        const url = URL.createObjectURL(file);
+        previewImg.src = url;
+        previewLabel.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+        previewContainer.style.display = 'block';
+    }
+});
+
+// Drag-over styling
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', () => uploadZone.classList.remove('drag-over'));
+
+// Form submit
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    // Reset UI
+    loading.classList.add('visible');
+    results.classList.remove('visible');
+    errorBox.classList.remove('visible');
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span>⏳</span><span>Correcting...</span>';
+
+    const formData = new FormData(form);
+
+    try {
+        const response = await fetch('/api/correct', { method: 'POST', body: formData });
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+            throw new Error(data.error || 'Unknown server error');
+        }
+
+        renderResults(data.result);
+    } catch (err) {
+        errorBox.classList.add('visible');
+        document.getElementById('error-msg').textContent = err.message;
+    } finally {
+        loading.classList.remove('visible');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>🎓</span><span>Correct This Paper</span>';
+    }
+});
+
+function renderResults(result) {
+    const summary = result.summary;
+    const corrections = result.corrections || [];
+
+    // Score
+    document.getElementById('score-display').textContent =
+        `${summary.total_marks_awarded} / ${summary.total_marks_possible}`;
+
+    // Grade pill
+    const grade = summary.grade || 'N/A';
+    const gradeClass = 'grade-' + (grade.match(/[A-F]/) ? grade[0] : 'F');
+    document.getElementById('grade-container').innerHTML =
+        `<span class="grade-pill ${gradeClass}">${grade} &nbsp; ${summary.percentage}%</span>`;
+
+    // Overall feedback
+    document.getElementById('overall-feedback').textContent = summary.overall_feedback || '';
+
+    // Strengths
+    const strengthsEl = document.getElementById('strengths-list');
+    strengthsEl.innerHTML = '';
+    (summary.strengths || []).forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = s;
+        strengthsEl.appendChild(li);
+    });
+
+    // Improvements
+    const improveEl = document.getElementById('improve-list');
+    improveEl.innerHTML = '';
+    (summary.areas_to_improve || []).forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = s;
+        improveEl.appendChild(li);
+    });
+
+    // Questions
+    const qList = document.getElementById('questions-list');
+    qList.innerHTML = '';
+    corrections.forEach(q => {
+        const isCorrect = q.is_correct;
+        const isPartial = !isCorrect && q.marks_awarded > 0;
+        const cardClass = isCorrect ? 'correct' : isPartial ? 'partial' : 'incorrect';
+
+        const marksClass = isCorrect ? 'marks-full' : isPartial ? 'marks-partial' : 'marks-zero';
+        const icon = isCorrect ? '✅' : isPartial ? '🔶' : '❌';
+
+        const div = document.createElement('div');
+        div.className = `q-card ${cardClass}`;
+        div.innerHTML = `
+            <div class="q-header">
+                <span class="q-num">${icon} Question ${q.question_number}</span>
+                <span class="q-marks ${marksClass}">${q.marks_awarded} / ${q.max_marks} marks</span>
+            </div>
+            <div class="q-answers">
+                <div class="answer-block">
+                    <label>Student wrote</label>
+                    <div class="answer-text">${q.student_answer || '(blank)'}</div>
+                </div>
+                <div class="answer-block">
+                    <label>Correct answer</label>
+                    <div class="answer-text">${q.correct_answer || '—'}</div>
+                </div>
+            </div>
+            ${q.feedback ? `<div class="q-feedback">${q.feedback}</div>` : ''}
+        `;
+        qList.appendChild(div);
+    });
+
+    // Handwriting note
+    if (summary.handwriting_note) {
+        const note = document.createElement('div');
+        note.style.cssText = 'padding:14px 20px;background:var(--cream);border-radius:10px;font-size:0.88rem;color:var(--muted);margin-top:14px;';
+        note.innerHTML = `✍️ <em>${summary.handwriting_note}</em>`;
+        qList.appendChild(note);
+    }
+
+    results.classList.add('visible');
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
